@@ -108,7 +108,6 @@ export class MethodProcessor extends Processor {
                 const inClass =
                     parentDeclNode.type === AST_NODE_TYPES.ClassDeclaration || parentDeclNode.type === AST_NODE_TYPES.ClassExpression;
                 const fqn = DependencyResolutionProcessor.constructScopeFQN(localContexts);
-                DependencyResolutionProcessor.registerDeclaration(localContexts, methodName, fqn, true);
                 let methodConcept: ConceptMap = new Map();
                 if (node.kind === "method") {
                     // method
@@ -220,12 +219,6 @@ export class MethodParameterProcessor extends Processor {
                 const methodTypeParam = methodType.parameters[paramIndex];
 
                 if (node.type === AST_NODE_TYPES.Identifier) {
-                    const scopeFqn = DependencyResolutionProcessor.constructScopeFQN(localContexts);
-                    DependencyResolutionProcessor.registerDeclaration(
-                        localContexts,
-                        methodTypeParam.name,
-                        new FQN(scopeFqn.globalFqn + "." + methodTypeParam.name, scopeFqn.localFqn + "." + methodTypeParam.name),
-                    );
                     return singleEntryConceptMap(
                         LCEParameterDeclaration.conceptId,
                         new LCEParameterDeclaration(
@@ -313,7 +306,6 @@ export class PropertyProcessor extends Processor {
         ) {
             const [propertyName, jsPrivate] = processMemberName(node.key);
             const fqn = DependencyResolutionProcessor.constructScopeFQN(localContexts);
-            DependencyResolutionProcessor.registerDeclaration(localContexts, propertyName, fqn, true);
             const parentDeclNode = determineParentDeclarationNode(node, localContexts);
             const inClass = parentDeclNode.type === AST_NODE_TYPES.ClassDeclaration || parentDeclNode.type === AST_NODE_TYPES.ClassExpression;
 
@@ -374,7 +366,6 @@ export class AutoAccessorDeclarationProcessor extends Processor {
         if ((node.type === AST_NODE_TYPES.AccessorProperty || node.type === AST_NODE_TYPES.TSAbstractAccessorProperty) && !node.computed) {
             const [accessorPropertyName, jsPrivate] = processMemberName(node.key);
             const fqn = DependencyResolutionProcessor.constructScopeFQN(localContexts);
-            DependencyResolutionProcessor.registerDeclaration(localContexts, accessorPropertyName, fqn, true);
             return mergeConceptMaps(
                 singleEntryConceptMap(
                     LCEAccessorProperty.conceptId,

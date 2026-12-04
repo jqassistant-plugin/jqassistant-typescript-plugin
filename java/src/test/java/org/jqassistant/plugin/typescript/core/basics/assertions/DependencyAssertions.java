@@ -96,6 +96,27 @@ public class DependencyAssertions {
         return this;
     }
 
+    public DependencyAssertions assertModuleLevelDependency() {
+        Optional<FunctionDeclarationDescriptor> calledFunctionOptional = project.getModules().stream()
+            .filter((mod) -> mod.getLocalFqn().equals("./src/testDep3.ts"))
+            .flatMap((mod) -> mod.getFunctionDeclarations().stream())
+            .filter((func) -> func.getName().equals("notReExportedFunction"))
+            .findFirst();
+
+        assertThat(calledFunctionOptional)
+            .as("function called at module level is present")
+            .isPresent();
+
+        assertThat(module2.getDependencies())
+            .as("function called at module level is a dependency of the module")
+            .anySatisfy(dep -> {
+                assertThat(dep.getDependency()).isEqualTo(calledFunctionOptional.get());
+                assertThat(dep.getCardinality()).isEqualTo(1);
+            });
+
+        return this;
+    }
+
     public DependencyAssertions assertBarrelExports() {
         Optional<ModuleDescriptor> barrelOptional = project.getModules().stream()
             .filter((mod) -> mod.getLocalFqn().equals("./src/testDepBarrel.ts"))

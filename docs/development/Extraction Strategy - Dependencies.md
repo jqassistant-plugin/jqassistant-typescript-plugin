@@ -15,7 +15,11 @@
 	- executed on the root node of the AST of each source file
 	- registers [[Local Contexts]] that serve as indexes for registering declarations and dependencies within the module as well as schedule [[Node Properties - Fully Qualified Names|FQN]] resolutions at the end of the AST traversal
 	- provides static utility methods for the construction of [[Node Properties - Fully Qualified Names|FQNs]] and the interaction with the [[Local Contexts]] from above
+	- dependencies of code outside of any declaration originate from the module: its dependency index uses the module path as source [[Node Properties - Fully Qualified Names|FQN]] and `module` as source type
+	- only module-level declarations, imported names and parameter properties are registered as names in the declaration index; class and interface members are not, as a plain name never refers to them
 - `IdentifierDependencyProcessor`: processor that registers dependencies for all referenced identifiers within the code that are not part of one of the other processed declaration constructs
+	- its execution condition skips identifiers that are no references, e.g. declared names, keys of object literals and destructuring patterns, and the name in `export default X`
+	- references to local bindings (parameters, declarations inside a function or block) are skipped: `isLocalReference` (`type.utils.ts`) determines the declaration of the name with the TypeChecker
 	- `MemberExpressionDependencyProcessor` handles dependency registration specifically for member expressions (e.g. `myObj.b`)
 - `ImportDeclarationProcessor`: processor that registers all imported names as declarations of the module, using the [[Node Properties - Fully Qualified Names|FQN]] of the original declaration
 	- the TypeChecker resolves an imported name through all re-exports and aliases, so references to it target the original declaration, never a re-exporting module
