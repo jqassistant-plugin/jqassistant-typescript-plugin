@@ -38,6 +38,12 @@
 <li>if the TypeChecker cannot resolve an import, the <a href="../usage/Node-Properties---Fully-Qualified-Names" class="internal alias" data-slug="usage/Node-Properties---Fully-Qualified-Names">FQN</a> is derived from the import source and the imported name</li>
 </ul>
 </li>
+<li><code>ExportDeclarationProcessor</code>: processor that creates the export declarations of a module; re-exports with import source are resolved later by the <code>ExportsPostProcessor</code>
+<ul>
+<li>the name of an export without import source (<code>export { A }</code>, <code>export default A</code>) is resolved at the end of the file like a reference, so an exported imported name targets the original declaration, and the module depends on it like on a declaration re-exported with import source</li>
+<li>an exported namespace import (<code>import * as ns from &quot;./a&quot;; export { ns };</code>) becomes a namespace re-export like <code>export * as ns from &quot;./a&quot;</code></li>
+</ul>
+</li>
 <li><code>ScopeProcessor</code>/<code>DeclarationScopeProcessor</code>: processors that register (un)named <a href="../usage/Node-Properties---Fully-Qualified-Names" class="internal alias" data-slug="usage/Node-Properties---Fully-Qualified-Names">FQN</a> scopes at all relevant points of the AST traversal to aid <a href="../usage/Node-Properties---Fully-Qualified-Names" class="internal alias" data-slug="usage/Node-Properties---Fully-Qualified-Names">FQN</a> construction</li>
 <li><code>DependencyResolver</code> (Java): creates <a href="../usage/Node-Relation---Dependencies" class="internal alias" data-slug="usage/Node-Relation---Dependencies">DEPENDS_ON</a> relations for the extracted direct dependencies and fills in all transitive dependencies via Cypher queries
 <ul>
