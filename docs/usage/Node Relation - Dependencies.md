@@ -7,6 +7,12 @@ aliases:
 -> dependencies between the various language concepts are realized by the `DEPENDS_ON` relation
 - direct dependencies are registered on a statement/expression level and propagated upwards to the next language construct that is represented as a concept in the graph 
 	- import statements are ignored during this process which means declarations of unused imports will not be represented in the graph
+	- code outside of any declaration (e.g. a call at module level) is a dependency of the module
+- names are resolved like in TypeScript: a name refers to the closest declaration of that name
+	- local bindings are no dependency targets, and they hide module-level declarations of the same name: parameters, and variables, functions and classes declared inside a function or block
+	- a parameter property (`constructor(public x: number)`) declares a property: its use inside the constructor targets the property, its declaration is no dependency
+	- a plain name inside a class never refers to a member of the class, members are only reached through `this` or another object
+	- keys of object literals and destructuring patterns are no references, and `export default X` is an export, not a usage of `X`
 - re-exports are resolved transitively as far as possible, that means dependencies are always targeting the original declaration, never some intermediary re-exporting module
 	- this applies to type references as well as to value references (e.g. function calls, `new` expressions, reading a constant)
 	- it covers `export * from`, named and aliased re-exports (`export { A as B } from`), default re-exports (`export { default } from`) and namespace re-exports (`export * as ns from`), also when declarations of Node.js packages are re-exported

@@ -2,7 +2,7 @@ import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import { Node } from "@typescript-eslint/types/dist/generated/ast-spec";
 
 import { ConceptMap, createConceptMap, LCENamedConcept, mergeConceptMaps, singleEntryConceptMap } from "../concept";
-import { LCEDependency } from "../concepts/dependency.concept";
+import { FQNType, LCEDependency } from "../concepts/dependency.concept";
 import { FQN, LocalContexts, ProcessingContext } from "../context";
 import { ExecutionCondition } from "../execution-condition";
 import { ModulePathUtils } from "../utils/modulepath.utils";
@@ -53,8 +53,8 @@ export class DependencyResolutionProcessor extends Processor {
         } as FQNScope);
 
         localContexts.currentContexts.set(CoreContextKeys.FQN_RESOLVER, []);
-        localContexts.currentContexts.set(CoreContextKeys.DEPENDENCY_GLOBAL_SOURCE_FQN, ModulePathUtils.toFQN(globalContext.sourceFilePathAbsolute).globalFqn);
-        localContexts.currentContexts.set(CoreContextKeys.DEPENDENCY_INDEX, []);
+        // dependencies of module-level code (e.g. a call outside of any declaration) originate from the module, which is named by its path
+        DependencyResolutionProcessor.createDependencyIndex(localContexts, globalContext.sourceFilePathAbsolute, "module");
 
         // if a declaration is default-exported: register its name
         if(node.type === AST_NODE_TYPES.Program) {
@@ -301,12 +301,14 @@ export class DependencyResolutionProcessor extends Processor {
      * Creates a new dependency index for the current namespace FQN.
      * Use `getRegisteredDependencies()` to get all registered dependencies from children and return them in `postChildrenProcessing()`.
      * @param globalFqn use this to specify different global FQN than the one of the current namespace
+     * @param sourceType type of the source of the registered dependencies
      */
-    public static createDependencyIndex(localContexts: LocalContexts, globalFqn?: string): void {
+    public static createDependencyIndex(localContexts: LocalContexts, globalFqn?: string, sourceType: FQNType = "declaration"): void {
         localContexts.currentContexts.set(
             CoreContextKeys.DEPENDENCY_GLOBAL_SOURCE_FQN,
             globalFqn ?? DependencyResolutionProcessor.constructScopeFQN(localContexts).globalFqn
         );
+        localContexts.currentContexts.set(CoreContextKeys.DEPENDENCY_SOURCE_TYPE, sourceType);
         localContexts.currentContexts.set(CoreContextKeys.DEPENDENCY_INDEX, []);
     }
 
@@ -318,7 +320,8 @@ export class DependencyResolutionProcessor extends Processor {
     public static registerDependency(localContexts: LocalContexts, depGlobalFQN: string, resolveFQN = true): void {
         const [depIndex] = localContexts.getNextContext(CoreContextKeys.DEPENDENCY_INDEX) as [LCEDependency[], number];
         const [depSourceFQN] = localContexts.getNextContext(CoreContextKeys.DEPENDENCY_GLOBAL_SOURCE_FQN) as [string, number];
-        const dep = new LCEDependency(depGlobalFQN, "declaration", depSourceFQN, ModulePathUtils.isFQNModule(depSourceFQN) ? "module" : "declaration", 1);
+        const [depSourceType] = localContexts.getNextContext(CoreContextKeys.DEPENDENCY_SOURCE_TYPE) as [FQNType, number];
+        const dep = new LCEDependency(depGlobalFQN, "declaration", depSourceFQN, depSourceType, 1);
         if (resolveFQN) {
             this.scheduleFqnResolution(localContexts, depGlobalFQN, dep);
         }

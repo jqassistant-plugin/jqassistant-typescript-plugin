@@ -1,7 +1,7 @@
 /* eslint-disable */
 import { EXPORT_CONSTANT } from "./testDep1";
 import { reExportedFunction } from "./testDepBarrel";
-
+import notReExportedFunction from "./testDep3";
 
 const IMPORT_CONSTANT = EXPORT_CONSTANT;
 
@@ -14,3 +14,5 @@ export enum DependentEnum {
     B = reExportedFunction(),
     C = DependentEnum.A + B,
 }
+
+notReExportedFunction();

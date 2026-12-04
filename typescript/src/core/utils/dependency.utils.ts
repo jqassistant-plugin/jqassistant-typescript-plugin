@@ -12,6 +12,20 @@ export function debugUnresolvedDependencies(projects: LCEProject[]): void {
         return;
     }
 
+    for (const [project, unresolved] of findUnresolvedDependencies(projects)) {
+        const dependencies = project.concepts.get(LCEDependency.conceptId) ?? [];
+        debug(`${unresolved.length} of ${dependencies.length} dependencies of project ${project.projectInfo.configPath} refer to unknown FQNs:`);
+        for (const dep of unresolved) {
+            debug(`\t${dep.globalSourceFQN} -> ${dep.fqn.globalFqn}`);
+        }
+    }
+}
+
+/**
+ * Finds all dependencies whose source or target FQN matches no extracted concept.
+ * @returns the unresolved dependencies of each project that has any
+ */
+export function findUnresolvedDependencies(projects: LCEProject[]): Map<LCEProject, LCEDependency[]> {
     const knownFqns = new Set<string>();
     for (const project of projects) {
         for (const [conceptId, concepts] of project.concepts) {
@@ -21,16 +35,15 @@ export function debugUnresolvedDependencies(projects: LCEProject[]): void {
         }
     }
 
+    const result = new Map<LCEProject, LCEDependency[]>();
     for (const project of projects) {
         const dependencies = (project.concepts.get(LCEDependency.conceptId) ?? []) as LCEDependency[];
         const unresolved = dependencies.filter((dep) => !knownFqns.has(dep.globalSourceFQN) || !knownFqns.has(dep.fqn.globalFqn));
         if (unresolved.length > 0) {
-            debug(`${unresolved.length} of ${dependencies.length} dependencies of project ${project.projectInfo.configPath} refer to unknown FQNs:`);
-            for (const dep of unresolved) {
-                debug(`\t${dep.globalSourceFQN} -> ${dep.fqn.globalFqn}`);
-            }
+            result.set(project, unresolved);
         }
     }
+    return result;
 }
 
 /**

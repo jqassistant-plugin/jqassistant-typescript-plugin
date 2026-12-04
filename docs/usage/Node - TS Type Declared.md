@@ -5,6 +5,7 @@ aliases:
 # `:TS:Type:Declared` Node
 
 -> represents the type of a type declaration (i.e. a [[Node - TS Class|:TS:Class]])
+- only declarations represented in the graph are referenced: the type of a local declaration (made inside a function or block, or a class or function expression) is a [[Node - TS Type Function|:TS:Type:Function]] node for a function, and a [[Node - TS Type NotIdentified|:TS:Type:NotIdentified]] node otherwise (e.g. `typeof LocalClass`)
 
 ## Properties
 

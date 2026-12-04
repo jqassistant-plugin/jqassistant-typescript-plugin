@@ -70,6 +70,11 @@ public class TypescriptScannerCoreBasicsIT extends AbstractPluginIT {
             .as("functions are connected to their parameters through HAS relations only")
             .containsExactly(Map.of("type", "HAS", "count", 3L));
 
+        // dependencies of the constructor, which uses its parameters x and y and declares the unused parameter property z
+        assertThat(query("MATCH (:TS:Constructor)-[:DEPENDS_ON]->(target:TS) RETURN target").getRows())
+            .as("neither parameters nor an unused parameter property are dependencies of the constructor")
+            .isEmpty();
+
         new TypeAssertions(project, utils)
             .assertModulePresence()
             .assertPrimitiveType()
@@ -97,6 +102,7 @@ public class TypescriptScannerCoreBasicsIT extends AbstractPluginIT {
             .assertModulePresence()
             .assertSimpleDependency()
             .assertDependencyThroughReExport()
+            .assertModuleLevelDependency()
             .assertBarrelExports()
             .assertEnumDependencies();
 

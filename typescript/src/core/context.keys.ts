@@ -68,6 +68,11 @@ export class CoreContextKeys {
     public static readonly DEPENDENCY_GLOBAL_SOURCE_FQN = "dependency-global-fqn";
 
     /**
+     * Type of the source that any newly discovered dependencies are added to: the module for module-level code, a declaration otherwise (`FQNType`)
+     */
+    public static readonly DEPENDENCY_SOURCE_TYPE = "dependency-source-type";
+
+    /**
      * Dependency index of the current dependency fqn (`Array<LCEDependency>`)
      */
     public static readonly DEPENDENCY_INDEX = "dependency-index";

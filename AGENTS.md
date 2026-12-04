@@ -156,7 +156,7 @@ The versions of the LCE tool and the plugin have to match.
 These are the ideas the code is built around. Keep to them when extending it.
 
 - **One traversal per file.** All concepts are extracted during the single AST traversal. Do not start additional sub-tree traversals.
-- **ESLint AST first, Compiler API second.** Use the ESLint AST for structure. Use the TypeScript `TypeChecker` only for type information and for resolving imported names to their original declarations, through the functions in `processors/type.utils.ts`. Map between both ASTs with `globalContext.services`.
+- **ESLint AST first, Compiler API second.** Use the ESLint AST for structure. Use the TypeScript `TypeChecker` only for type information and for resolving names (imported names to their original declarations with `resolveImportedFqn`, references to local bindings with `isLocalReference`), through the functions in `processors/type.utils.ts`. Map between both ASTs with `globalContext.services`.
 - **Traversers only navigate.** A traverser decides which children are visited and under which property name. It contains no extraction logic. Property names are `public static readonly ..._PROP` constants on the traverser class and are used by processors to pick up child concepts.
 - **Do not skip AST levels.** Delegate to direct child nodes only. Reaching through a node (for example `node.body.body`) leaves `parent` wrong on the visited nodes. The few existing shortcuts are marked with TODOs; do not add more.
 - **Node types without a traverser are ignored, including their whole subtree.** `runTraverserForNode` returns silently if `TRAVERSERS` has no entry. When adding support for a syntax construct, first check that every traverser on the path visits the required children. Use `SimpleTraverser` for leaf nodes.
@@ -175,8 +175,9 @@ Details: [Extraction Strategy - Dependencies](docs/development/Extraction%20Stra
 - `DependencyResolutionProcessor` runs on the `Program` node. It owns the declaration index, the FQN scope stack, the list of scheduled FQN resolutions and the dependency index, and offers static helpers for all of them.
 - A declaration processor follows this protocol:
   - in `preChildrenProcessing`: `addScopeContext(...)` and `createDependencyIndex(...)`,
-  - in `postChildrenProcessing`: `constructScopeFQN(...)`, `registerDeclaration(...)`, optionally `scheduleFqnResolution(...)`, and return the new concept **merged with** `getRegisteredDependencies(localContexts)`. Without that merge the dependencies of the declaration are lost.
+  - in `postChildrenProcessing`: `constructScopeFQN(...)`, `registerDeclaration(...)` if code can refer to the declaration by a plain name (not for class and interface members), optionally `scheduleFqnResolution(...)`, and return the new concept **merged with** `getRegisteredDependencies(localContexts)`. Without that merge the dependencies of the declaration are lost.
 - Referenced identifiers are registered as dependencies while traversing (`IdentifierDependencyProcessor`, `MemberExpressionDependencyProcessor`, and the type parsing in `type.utils.ts`). FQNs that cannot be resolved immediately are resolved at the end of the file.
+- References to local bindings (parameters, declarations inside a function or block) are no dependencies and hide module-level declarations of the same name: `IdentifierDependencyProcessor` skips them (`isLocalReference`). Code outside of any declaration depends on the module: the dependency index of `DependencyResolutionProcessor` has the module path as source FQN and the source type `module`.
 - `ImportDeclarationProcessor` registers every imported name under the FQN of its original declaration, resolved through all re-exports by the TypeChecker (`resolveImportedFqn`). Type references and imports share the symbol-to-FQN logic in `type.utils.ts`, so both produce identical FQNs, including `default` for default-exported declarations.
 - The LCE emits direct dependencies only. The jQA plugin creates `DEPENDS_ON` relations from them and adds the propagated and aggregated ones with Cypher (`DependencyResolver`).
 
@@ -270,7 +271,7 @@ Follow [Extensions](docs/development/Extensions.md): a new directory under `type
 
 - `core/features.ts` and the traverser/processor modules import each other. The module graph only loads correctly when `features.ts` is reached first, which is the case through `core/extractor.ts`. A new entry point or a test that imports a traverser or processor module before that fails at load time with `... is not a constructor`.
 - `globalFqn` values and all paths in the report are absolute paths of the machine the LCE ran on. Never hard-code them in tests; use `resolveGlobalFqn` (TypeScript) or `TestUtils.resolvePath` (Java).
-- Only module-level declarations become declaration concepts. Declarations nested in functions or blocks are not extracted; identifiers referenced inside them count as dependencies of the enclosing module-level declaration.
+- Only module-level declarations become declaration concepts. Declarations nested in functions or blocks are not extracted; identifiers referenced inside them count as dependencies of the enclosing module-level declaration. References to the nested declarations themselves are no dependencies, and their types are not-identified types (function types for local functions).
 - The tool targets projects using ECMAScript modules. CommonJS syntax and triple-slash directives are not supported (see [docs/index.md](docs/index.md)).
 - Static caches in `ModulePathUtils` and `NodeUtils` live for the whole process. Keep that in mind when calling `processProjects` more than once in one process.
 
