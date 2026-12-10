@@ -5,6 +5,7 @@ import {
     LCETypeFunction,
     LCETypeFunctionParameter,
     LCETypeLiteral,
+    LCETypeNotIdentified,
     LCETypeObject,
     LCETypeObjectMember,
     LCETypeParameterReference,
@@ -118,6 +119,17 @@ export function expectLiteralType(type: LCEType | undefined, value: any) {
     if(type) {
         expect(type.type).toBe(LCETypeLiteral.typeId);
         expect((type as LCETypeLiteral).value).toBe(value);
+    }
+}
+
+/**
+ * Expect the provided type to be not null and of the not identified variant with the specified identifier.
+ */
+export function expectNotIdentifiedType(type: LCEType | undefined, identifier: string) {
+    expect(type).toBeDefined();
+    if(type) {
+        expect(type.type).toBe(LCETypeNotIdentified.typeId);
+        expect((type as LCETypeNotIdentified).identifier).toBe(identifier);
     }
 }
 

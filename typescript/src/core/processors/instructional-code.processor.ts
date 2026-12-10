@@ -14,10 +14,11 @@ import {
     TaggedTemplateExpressionTraverser
 } from "../traversers/expression.traverser";
 import { FunctionTraverser } from "../traversers/function.traverser";
-import { MethodTraverser } from "../traversers/method.traverser";
+import { MethodTraverser, ParameterPropertyTraverser } from "../traversers/method.traverser";
 import { PropertyTraverser } from "../traversers/property.traverser";
+import { ExportDefaultDeclarationTraverser } from "../traversers/export-declaration.traverser";
 import { DependencyResolutionProcessor } from "./dependency-resolution.processor";
-import { parseESNodeType } from "./type.utils";
+import { isLocalReference, parseESNodeType } from "./type.utils";
 import { TypeAliasDeclarationTraverser } from "../traversers/type-alias-declaration.traverser";
 import { CoreContextKeys } from "../context.keys";
 import { TraverserContext } from "../traverser";
@@ -90,6 +91,19 @@ export class IdentifierDependencyProcessor extends Processor {
                 getParentPropName(localContexts) === PropertyTraverser.KEY_PROP
             ) &&
             !(
+                node.parent?.type === AST_NODE_TYPES.Property &&
+                !node.parent.computed &&
+                getParentPropName(localContexts) === PropertyTraverser.KEY_PROP
+            ) &&
+            !(
+                node.parent?.type === AST_NODE_TYPES.TSParameterProperty &&
+                getParentPropName(localContexts) === ParameterPropertyTraverser.PARAMETER_PROP
+            ) &&
+            !(
+                node.parent?.type === AST_NODE_TYPES.ExportDefaultDeclaration &&
+                getParentPropName(localContexts) === ExportDefaultDeclarationTraverser.DECLARATION_PROP
+            ) &&
+            !(
                 (node.parent?.type === AST_NODE_TYPES.FunctionDeclaration ||
                     node.parent?.type === AST_NODE_TYPES.TSDeclareFunction ||
                     node.parent?.type === AST_NODE_TYPES.FunctionExpression) &&
@@ -145,8 +159,8 @@ export class IdentifierDependencyProcessor extends Processor {
         return false;
     }
 
-    override postChildrenProcessing({ node, localContexts }: ProcessingContext): ConceptMap {
-        if (node.type === AST_NODE_TYPES.Identifier) {
+    override postChildrenProcessing({ node, localContexts, globalContext }: ProcessingContext): ConceptMap {
+        if (node.type === AST_NODE_TYPES.Identifier && !isLocalReference(globalContext, node)) {
             DependencyResolutionProcessor.registerDependency(localContexts, node.name);
         }
 

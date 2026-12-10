@@ -366,6 +366,15 @@ function parseType(
             // primitive type
             return new LCETypePrimitive(tc.typeToString(type));
         } else {
+            const declaration = symbol!.valueDeclaration ?? symbol!.declarations?.[0];
+            if (declaration && isLocalDeclaration(declaration)) {
+                // local type (e.g. a class declared in a function): there is no concept that a declared type could refer to,
+                // so local functions are parsed like anonymous functions and all other local types are not identified
+                return ts.isFunctionLike(declaration)
+                    ? parseAnonymousType(processingContext, type, node, symbol, excludedFQN, ignoreDependencies, typeResolutionDepth)
+                    : new LCETypeNotIdentified(tc.typeToString(type));
+            }
+
             // declared type
             const symbolFqn = resolveSymbolFqn(globalContext, symbol!);
             const normalizedFqn = symbolFqn.fqn;
@@ -395,8 +404,6 @@ function parseType(
                     typeArguments.push(parseType(processingContext, ta, node, excludedFQN, ignoreDependencies, typeResolutionDepth + 1));
                 }
             }
-
-            // TODO: handle locally defined (non-)anonymous types (e.g. with class expressions)
 
             if (!ignoreDependencies && !symbolFqn.isStandardLibrary)
                 DependencyResolutionProcessor.registerDependency(processingContext.localContexts, normalizedFqn.globalFqn, scheduleFqnResolution);
@@ -451,6 +458,47 @@ export function resolveImportedFqn(globalContext: GlobalContext, esLocalName: Id
     } else {
         return FQN.id(globalFqn);
     }
+}
+
+/**
+ * Determines whether an identifier refers to a local binding, e.g. a parameter or a variable declared in a function (see {@link isLocalDeclaration}).
+ * Local bindings are no concepts, so references to them are no dependencies,
+ * and they hide module-level declarations of the same name.
+ * @param esIdentifier identifier used as a reference (e.g. `p` in `return p;`)
+ */
+export function isLocalReference(globalContext: GlobalContext, esIdentifier: Identifier): boolean {
+    const tc = globalContext.typeChecker;
+    const node = globalContext.services.esTreeNodeToTSNodeMap.get(esIdentifier);
+    // the name of a shorthand property (e.g. `{ p }`) stands for the property itself, the value it refers to has its own symbol
+    const symbol = ts.isShorthandPropertyAssignment(node.parent) ? tc.getShorthandAssignmentValueSymbol(node.parent) : tc.getSymbolAtLocation(node);
+    const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+    return !!declaration && isLocalDeclaration(declaration);
+}
+
+/**
+ * Determines whether a declaration is local, i.e. not made at module level, so that it is not extracted as a concept:
+ * - parameters, except parameter properties (e.g. `constructor(public x: number)`), which declare a class property
+ * - declarations inside a function, block, catch clause, loop or switch statement (e.g. a local variable)
+ * - class and function expressions, whose names are only visible inside the expression, and their members
+ */
+function isLocalDeclaration(declaration: Node): boolean {
+    if (ts.isParameterPropertyDeclaration(declaration, declaration.parent)) {
+        return false;
+    }
+    for (let node: Node | undefined = declaration; node && !ts.isSourceFile(node); node = node.parent) {
+        if (
+            (ts.isFunctionLike(node) && node !== declaration) ||
+            ts.isClassExpression(node) ||
+            ts.isFunctionExpression(node) ||
+            ts.isBlock(node) ||
+            ts.isCatchClause(node) ||
+            ts.isIterationStatement(node, false) ||
+            ts.isCaseBlock(node)
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
