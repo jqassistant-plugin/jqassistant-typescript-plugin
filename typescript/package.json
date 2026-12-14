@@ -15,7 +15,7 @@
     },
     "dependencies": {
         "@types/node": "26.6.12",
-        "@typescript-eslint/eslint-plugin": "8.72.1",
+        "@typescript-eslint/eslint-plugin": "8.75.0",
         "@typescript-eslint/parser": "8.72.1",
         "@typescript-eslint/typescript-estree": "8.72.1",
         "cli-progress": "3.12.0",
